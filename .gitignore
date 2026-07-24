@@ -11,6 +11,39 @@ CTestTestfile.cmake
 _deps
 CMakeUserPresets.json
 
+# Build outputs
+/build/
+/out/
+*.exe
+*.dll
+*.lib
+*.exp
+*.ilk
+*.pdb
+*.obj
+*.o
+*.a
+
+# IDE and editor folders
+.vs/
+.vscode/
+.idea/
+*.suo
+*.user
+*.userprefs
+*.aps
+*.ncb
+*.opendb
+*.VC.db
+
+# Logs and temporary files
+aqtinstall.log
+*.log
+*.tmp
+*.bak
+*.swp
+*.pid
+
 # CLion
 #  JetBrains specific template is maintained in a separate JetBrains.gitignore that can
 #  be found at https://github.com/github/gitignore/blob/main/Global/JetBrains.gitignore

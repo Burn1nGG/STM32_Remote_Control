@@ -1,0 +1,182 @@
+#include "ConnectionPanel.h"
+#include <QHBoxLayout>
+#include <QVBoxLayout>
+#include <QGroupBox>
+#include <QNetworkInterface>
+#include <QStyle>
+
+ConnectionPanel::ConnectionPanel(QWidget* parent)
+    : QWidget(parent)
+{
+    setupUi();
+
+    m_activityTimer = new QTimer(this);
+    m_activityTimer->setSingleShot(true);
+    m_activityTimer->setInterval(200); // Activity LED stays lit for 200ms
+    connect(m_activityTimer, &QTimer::timeout, this, &ConnectionPanel::onActivityTimerTimeout);
+}
+
+void ConnectionPanel::setupUi() {
+    QHBoxLayout* mainLayout = new QHBoxLayout(this);
+    mainLayout->setContentsMargins(5, 5, 5, 5);
+
+    QGroupBox* configGroup = new QGroupBox(tr("TCP Server Connection Panel"), this);
+    QHBoxLayout* groupLayout = new QHBoxLayout(configGroup);
+
+    // IP Selection
+    QLabel* ipLabel = new QLabel(tr("Interface IP:"), this);
+    m_ipComboBox = new QComboBox(this);
+    m_ipComboBox->setEditable(true);
+    populateNetworkInterfaces();
+
+    // Port Selection
+    QLabel* portLabel = new QLabel(tr("Port:"), this);
+    m_portSpinBox = new QSpinBox(this);
+    m_portSpinBox->setRange(1, 65535);
+    m_portSpinBox->setValue(8080);
+
+    // Start/Stop Button
+    m_toggleServerBtn = new QPushButton(tr("Start Server"), this);
+    m_toggleServerBtn->setStyleSheet(
+        "QPushButton { background-color: #2e7d32; color: white; font-weight: bold; border-radius: 4px; padding: 6px 14px; }"
+        "QPushButton:hover { background-color: #388e3c; }"
+    );
+    connect(m_toggleServerBtn, &QPushButton::clicked, this, &ConnectionPanel::onToggleServerClicked);
+
+    // Indicators
+    // 1. Server LED
+    m_serverStatusLed = new QLabel(this);
+    m_serverStatusLed->setFixedSize(14, 14);
+    setLedState(m_serverStatusLed, "#d32f2f"); // Red (Stopped)
+    m_serverStatusLabel = new QLabel(tr("Server Stopped"), this);
+
+    // 2. Client LED
+    m_clientStatusLed = new QLabel(this);
+    m_clientStatusLed->setFixedSize(14, 14);
+    setLedState(m_clientStatusLed, "#757575"); // Gray (Disconnected)
+    m_clientStatusLabel = new QLabel(tr("Device Disconnected"), this);
+
+    // 3. Activity LED
+    m_activityLed = new QLabel(this);
+    m_activityLed->setFixedSize(14, 14);
+    setLedState(m_activityLed, "#757575"); // Off
+    m_activityLabel = new QLabel(tr("Exchange Idle"), this);
+
+    // Add items to layout
+    groupLayout->addWidget(ipLabel);
+    groupLayout->addWidget(m_ipComboBox);
+    groupLayout->addSpacing(10);
+    groupLayout->addWidget(portLabel);
+    groupLayout->addWidget(m_portSpinBox);
+    groupLayout->addSpacing(15);
+    groupLayout->addWidget(m_toggleServerBtn);
+    groupLayout->addSpacing(25);
+
+    // Indicator Group 1
+    QHBoxLayout* ind1 = new QHBoxLayout();
+    ind1->addWidget(m_serverStatusLed);
+    ind1->addWidget(m_serverStatusLabel);
+    groupLayout->addLayout(ind1);
+    groupLayout->addSpacing(15);
+
+    // Indicator Group 2
+    QHBoxLayout* ind2 = new QHBoxLayout();
+    ind2->addWidget(m_clientStatusLed);
+    ind2->addWidget(m_clientStatusLabel);
+    groupLayout->addLayout(ind2);
+    groupLayout->addSpacing(15);
+
+    // Indicator Group 3
+    QHBoxLayout* ind3 = new QHBoxLayout();
+    ind3->addWidget(m_activityLed);
+    ind3->addWidget(m_activityLabel);
+    groupLayout->addLayout(ind3);
+
+    groupLayout->addStretch();
+    mainLayout->addWidget(configGroup);
+}
+
+void ConnectionPanel::populateNetworkInterfaces() {
+    m_ipComboBox->clear();
+    m_ipComboBox->addItem("0.0.0.0 (All Interfaces)");
+
+    const QList<QHostAddress> addresses = QNetworkInterface::allAddresses();
+    for (const QHostAddress& addr : addresses) {
+        if (addr.protocol() == QAbstractSocket::IPv4Protocol && !addr.isLoopback()) {
+            m_ipComboBox->addItem(addr.toString());
+        }
+    }
+    m_ipComboBox->addItem("127.0.0.1 (Localhost)");
+}
+
+void ConnectionPanel::setLedState(QLabel* led, const QString& colorHex) {
+    led->setStyleSheet(QString(
+        "QLabel { background-color: %1; border-radius: 7px; border: 1px solid #424242; }"
+    ).arg(colorHex));
+}
+
+QString ConnectionPanel::selectedAddress() const {
+    QString currentText = m_ipComboBox->currentText();
+    if (currentText.startsWith("0.0.0.0")) return "0.0.0.0";
+    if (currentText.startsWith("127.0.0.1")) return "127.0.0.1";
+    return currentText;
+}
+
+uint16_t ConnectionPanel::selectedPort() const {
+    return static_cast<uint16_t>(m_portSpinBox->value());
+}
+
+void ConnectionPanel::onToggleServerClicked() {
+    if (!m_isServerRunning) {
+        emit startServerRequested(selectedAddress(), selectedPort());
+    } else {
+        emit stopServerRequested();
+    }
+}
+
+void ConnectionPanel::setServerStatus(bool running, const QString& host, uint16_t port) {
+    m_isServerRunning = running;
+    if (running) {
+        setLedState(m_serverStatusLed, "#4caf50"); // Green
+        m_serverStatusLabel->setText(tr("Server Running (%1:%2)").arg(host).arg(port));
+        m_toggleServerBtn->setText(tr("Stop Server"));
+        m_toggleServerBtn->setStyleSheet(
+            "QPushButton { background-color: #c62828; color: white; font-weight: bold; border-radius: 4px; padding: 6px 14px; }"
+            "QPushButton:hover { background-color: #d32f2f; }"
+        );
+        m_ipComboBox->setEnabled(false);
+        m_portSpinBox->setEnabled(false);
+    } else {
+        setLedState(m_serverStatusLed, "#d32f2f"); // Red
+        m_serverStatusLabel->setText(tr("Server Stopped"));
+        m_toggleServerBtn->setText(tr("Start Server"));
+        m_toggleServerBtn->setStyleSheet(
+            "QPushButton { background-color: #2e7d32; color: white; font-weight: bold; border-radius: 4px; padding: 6px 14px; }"
+            "QPushButton:hover { background-color: #388e3c; }"
+        );
+        m_ipComboBox->setEnabled(true);
+        m_portSpinBox->setEnabled(true);
+        setClientStatus(false);
+    }
+}
+
+void ConnectionPanel::setClientStatus(bool connected, const QString& clientIp, uint16_t clientPort) {
+    if (connected) {
+        setLedState(m_clientStatusLed, "#4caf50"); // Green
+        m_clientStatusLabel->setText(tr("Device Connected (%1:%2)").arg(clientIp).arg(clientPort));
+    } else {
+        setLedState(m_clientStatusLed, "#757575"); // Gray
+        m_clientStatusLabel->setText(tr("Device Disconnected"));
+    }
+}
+
+void ConnectionPanel::triggerActivityLed() {
+    setLedState(m_activityLed, "#2196f3"); // Blue LED blink
+    m_activityLabel->setText(tr("Exchange Active"));
+    m_activityTimer->start();
+}
+
+void ConnectionPanel::onActivityTimerTimeout() {
+    setLedState(m_activityLed, "#757575"); // Off
+    m_activityLabel->setText(tr("Exchange Idle"));
+}
