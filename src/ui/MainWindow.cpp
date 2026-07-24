@@ -79,6 +79,19 @@ void MainWindow::setupUi() {
     m_lastSourceLabel = new QLabel(tr("Source: waiting for connection"), inputGroup);
     m_lastSourceLabel->setWordWrap(true);
 
+    QGroupBox* sendGroup = new QGroupBox(tr("Send to DT-06"), this);
+    QVBoxLayout* sendLayout = new QVBoxLayout(sendGroup);
+    sendLayout->setContentsMargins(8, 8, 8, 8);
+
+    m_sendMessageLineEdit = new QLineEdit(sendGroup);
+    m_sendMessageLineEdit->setPlaceholderText(tr("Type a message to send to the DT-06 device"));
+
+    m_sendMessageButton = new QPushButton(tr("Send"), sendGroup);
+    m_sendMessageButton->setDefault(true);
+
+    sendLayout->addWidget(m_sendMessageLineEdit);
+    sendLayout->addWidget(m_sendMessageButton);
+
     inputLayout->addWidget(noteLabel);
     inputLayout->addSpacing(10);
     inputLayout->addWidget(new QLabel(tr("Decoded value:"), inputGroup));
@@ -89,6 +102,8 @@ void MainWindow::setupUi() {
     inputLayout->addSpacing(6);
     inputLayout->addWidget(new QLabel(tr("Last sender:"), inputGroup));
     inputLayout->addWidget(m_lastSourceLabel);
+    inputLayout->addSpacing(10);
+    inputLayout->addWidget(sendGroup);
     inputLayout->addStretch();
 
     m_inputPanel = inputGroup;
@@ -142,7 +157,10 @@ void MainWindow::setupDarkTheme() {
 void MainWindow::setupConnections() {
     // Connection Panel -> MainWindow
     connect(m_connPanel, &ConnectionPanel::startServerRequested, this, &MainWindow::onStartServerRequested);
+    connect(m_connPanel, &ConnectionPanel::startLocalBridgeRequested, this, &MainWindow::onStartLocalBridgeRequested);
     connect(m_connPanel, &ConnectionPanel::stopServerRequested, this, &MainWindow::onStopServerRequested);
+    connect(m_sendMessageButton, &QPushButton::clicked, this, &MainWindow::onSendMessageRequested);
+    connect(m_sendMessageLineEdit, &QLineEdit::returnPressed, this, &MainWindow::onSendMessageRequested);
 
     // TcpServer -> UI & Logger
     connect(m_tcpServer, &TcpServer::serverStatusChanged, m_connPanel, &ConnectionPanel::setServerStatus);
@@ -169,6 +187,11 @@ void MainWindow::onStartServerRequested(const QString& ip, uint16_t port) {
 
     QMetaObject::invokeMethod(m_tcpServer, "startServer", Qt::QueuedConnection,
                               Q_ARG(QString, ip), Q_ARG(uint16_t, port));
+}
+
+void MainWindow::onStartLocalBridgeRequested(const QString& host, uint16_t port) {
+    QMetaObject::invokeMethod(m_tcpServer, "startLocalBridge", Qt::QueuedConnection,
+                              Q_ARG(QString, host), Q_ARG(uint16_t, port));
 }
 
 void MainWindow::onStopServerRequested() {
@@ -204,6 +227,30 @@ void MainWindow::onRawDataReceived(const QByteArray& payload, const QString& tex
 
     onLogEvent("RX", "RAW", tr("Stored value='%1' | Hex=%2").arg(m_lastIncomingText).arg(m_lastIncomingHex));
     statusBar()->showMessage(tr("Last payload: %1").arg(m_lastIncomingText));
+}
+
+void MainWindow::onSendMessageRequested() {
+    if (!m_sendMessageLineEdit || !m_tcpServer) {
+        return;
+    }
+
+    const QString message = m_sendMessageLineEdit->text().trimmed();
+    if (message.isEmpty()) {
+        return;
+    }
+
+    if (!m_tcpServer->isClientConnected()) {
+        QMessageBox::warning(this, tr("No Connection"), tr("Cannot send message: STM32 DT-06 device is not connected."));
+        return;
+    }
+
+    const QByteArray payload = message.toUtf8();
+    QMetaObject::invokeMethod(m_tcpServer, "sendRawData", Qt::QueuedConnection,
+                              Q_ARG(QByteArray, payload));
+
+    m_sendMessageLineEdit->clear();
+    onLogEvent("TX", "RAW", tr("Sent text to DT-06: %1").arg(message));
+    m_connPanel->triggerActivityLed();
 }
 
 void MainWindow::onVariableWriteRequested(uint16_t varId, const QString& newValueStr) {

@@ -1,5 +1,6 @@
 #include <QTest>
 #include <QTcpSocket>
+#include <QEventLoop>
 #include "TcpServer.h"
 
 class TestTcpServer : public QObject {
@@ -26,9 +27,49 @@ private slots:
         QCOMPARE(TcpServer::decodePayloadText(payload), QString("01 02 03"));
     }
 
+    void testSendRawDataToConnectedClient() {
+        TcpServer server;
+        QVERIFY(server.startServer("127.0.0.1", 9092));
+
+        QTcpSocket dt06Client;
+        dt06Client.connectToHost("127.0.0.1", 9092);
+        QVERIFY(dt06Client.waitForConnected(1000));
+        QTRY_VERIFY(server.isClientConnected());
+
+        const QByteArray payload = "message-from-app";
+        QVERIFY(server.sendRawData(payload));
+
+        QByteArray received;
+        QEventLoop loop;
+        QTimer timer;
+        timer.setSingleShot(true);
+        connect(&timer, &QTimer::timeout, &loop, &QEventLoop::quit);
+        connect(&dt06Client, &QTcpSocket::readyRead, &loop, [&]() {
+            received += dt06Client.readAll();
+            if (received.contains(payload)) {
+                loop.quit();
+            }
+        });
+
+        timer.start(1000);
+        loop.exec();
+
+        QVERIFY(received.contains(payload));
+    }
+
+    void testCustomLocalBridgePortIsOpened() {
+        TcpServer server;
+        QVERIFY(server.startLocalBridge("127.0.0.1", 9093));
+
+        QTcpSocket bridgeClient;
+        bridgeClient.connectToHost("127.0.0.1", 9093);
+        QVERIFY(bridgeClient.waitForConnected(1000));
+    }
+
     void testLocalPort5001IsForwardedToDt06Client() {
         TcpServer server;
         QVERIFY(server.startServer("127.0.0.1", 9091));
+        QVERIFY(server.startLocalBridge("127.0.0.1", 5001));
 
         QTcpSocket dt06Client;
         dt06Client.connectToHost("127.0.0.1", 9091);
@@ -43,15 +84,19 @@ private slots:
         QVERIFY(localClient.waitForBytesWritten(1000));
 
         QByteArray received;
-        for (int attempt = 0; attempt < 50 && received.isEmpty(); ++attempt) {
-            if (dt06Client.bytesAvailable() > 0) {
-                received += dt06Client.readAll();
-                if (received.contains(payload)) {
-                    break;
-                }
+        QEventLoop loop;
+        QTimer timer;
+        timer.setSingleShot(true);
+        connect(&timer, &QTimer::timeout, &loop, &QEventLoop::quit);
+        connect(&dt06Client, &QTcpSocket::readyRead, &loop, [&]() {
+            received += dt06Client.readAll();
+            if (received.contains(payload)) {
+                loop.quit();
             }
-            QTest::qWait(50);
-        }
+        });
+
+        timer.start(1000);
+        loop.exec();
 
         QVERIFY(received.contains(payload));
     }

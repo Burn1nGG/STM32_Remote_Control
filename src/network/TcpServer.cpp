@@ -48,17 +48,37 @@ bool TcpServer::startServer(const QString& addressStr, uint16_t port) {
         return false;
     }
 
-    if (!m_localBridgeServer->isListening()) {
-        if (!m_localBridgeServer->listen(QHostAddress::Any, 5001)) {
-            emit logEvent("ERR", "BRIDGE", tr("Unable to start local bridge on 0.0.0.0:5001 - %1")
-                                .arg(m_localBridgeServer->errorString()));
-        } else {
-            emit logEvent("SYS", "BRIDGE", tr("Local bridge listening on 0.0.0.0:5001"));
-        }
+    if (!startLocalBridge(m_localBridgeHost, m_localBridgePort)) {
+        emit errorOccurred(tr("Local bridge startup failed; continuing with DT-06 server only"));
     }
 
     emit logEvent("SYS", "SERVER_START", tr("TCP Server listening on %1:%2").arg(addressStr).arg(port));
     emit serverStatusChanged(true, addressStr, port);
+    return true;
+}
+
+bool TcpServer::startLocalBridge(const QString& host, uint16_t port) {
+    m_localBridgeHost = host.isEmpty() ? "127.0.0.1" : host;
+    m_localBridgePort = port == 0 ? 5001 : port;
+
+    if (m_localBridgeServer->isListening()) {
+        m_localBridgeServer->close();
+    }
+
+    QHostAddress address = QHostAddress::Any;
+    if (m_localBridgeHost == "0.0.0.0" || m_localBridgeHost == "Any") {
+        address = QHostAddress::Any;
+    } else if (!m_localBridgeHost.isEmpty()) {
+        address = QHostAddress(m_localBridgeHost);
+    }
+
+    if (!m_localBridgeServer->listen(address, m_localBridgePort)) {
+        emit logEvent("ERR", "BRIDGE", tr("Unable to start local bridge on %1:%2 - %3")
+                            .arg(m_localBridgeHost).arg(m_localBridgePort).arg(m_localBridgeServer->errorString()));
+        return false;
+    }
+
+    emit logEvent("SYS", "BRIDGE", tr("Local bridge listening on %1:%2").arg(m_localBridgeHost).arg(m_localBridgePort));
     return true;
 }
 
@@ -78,7 +98,7 @@ bool TcpServer::isListening() const {
 }
 
 bool TcpServer::isClientConnected() const {
-    return m_clientSocket && m_clientSocket->state() == QAbstractSocket::ConnectedState;
+    return m_clientSocket && m_clientSocket->isOpen() && m_clientSocket->state() != QAbstractSocket::UnconnectedState;
 }
 
 QString TcpServer::clientAddress() const {
@@ -254,7 +274,7 @@ bool TcpServer::sendPacket(const Protocol::Packet& packet) {
 }
 
 bool TcpServer::sendRawData(const QByteArray& data) {
-    if (!isClientConnected()) {
+    if (!m_clientSocket || !m_clientSocket->isOpen() || m_clientSocket->state() == QAbstractSocket::UnconnectedState) {
         emit errorOccurred(tr("Cannot send packet: No client connected"));
         return false;
     }
@@ -262,11 +282,12 @@ bool TcpServer::sendRawData(const QByteArray& data) {
     qint64 bytesWritten = m_clientSocket->write(data);
     m_clientSocket->flush();
 
-    if (bytesWritten > 0) {
-        m_lastActivityTime = QDateTime::currentDateTime();
-        return true;
+    if (bytesWritten <= 0) {
+        return false;
     }
-    return false;
+
+    m_lastActivityTime = QDateTime::currentDateTime();
+    return true;
 }
 
 QString TcpServer::decodePayloadText(const QByteArray& data) {

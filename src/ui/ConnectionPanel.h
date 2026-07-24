@@ -24,6 +24,7 @@ public:
 
 signals:
     void startServerRequested(QString ip, uint16_t port);
+    void startLocalBridgeRequested(QString host, uint16_t port);
     void stopServerRequested();
 
 private slots:
@@ -33,6 +34,8 @@ private slots:
 private:
     QComboBox* m_ipComboBox{nullptr};
     QSpinBox* m_portSpinBox{nullptr};
+    QLineEdit* m_bridgeHostEdit{nullptr};
+    QSpinBox* m_bridgePortSpinBox{nullptr};
     QPushButton* m_toggleServerBtn{nullptr};
 
     QLabel* m_serverStatusLed{nullptr};

@@ -35,6 +35,16 @@ void ConnectionPanel::setupUi() {
     m_portSpinBox->setRange(1, 65535);
     m_portSpinBox->setValue(8080);
 
+    QLabel* bridgeHostLabel = new QLabel(tr("Local bridge host:"), this);
+    m_bridgeHostEdit = new QLineEdit(this);
+    m_bridgeHostEdit->setText("127.0.0.1");
+    m_bridgeHostEdit->setPlaceholderText(tr("e.g. 127.0.0.1 or 0.0.0.0"));
+
+    QLabel* bridgePortLabel = new QLabel(tr("Bridge port:"), this);
+    m_bridgePortSpinBox = new QSpinBox(this);
+    m_bridgePortSpinBox->setRange(1, 65535);
+    m_bridgePortSpinBox->setValue(5001);
+
     // Start/Stop Button
     m_toggleServerBtn = new QPushButton(tr("Start Server"), this);
     m_toggleServerBtn->setStyleSheet(
@@ -68,6 +78,12 @@ void ConnectionPanel::setupUi() {
     groupLayout->addSpacing(10);
     groupLayout->addWidget(portLabel);
     groupLayout->addWidget(m_portSpinBox);
+    groupLayout->addSpacing(10);
+    groupLayout->addWidget(bridgeHostLabel);
+    groupLayout->addWidget(m_bridgeHostEdit);
+    groupLayout->addSpacing(10);
+    groupLayout->addWidget(bridgePortLabel);
+    groupLayout->addWidget(m_bridgePortSpinBox);
     groupLayout->addSpacing(15);
     groupLayout->addWidget(m_toggleServerBtn);
     groupLayout->addSpacing(25);
@@ -129,6 +145,8 @@ uint16_t ConnectionPanel::selectedPort() const {
 void ConnectionPanel::onToggleServerClicked() {
     if (!m_isServerRunning) {
         emit startServerRequested(selectedAddress(), selectedPort());
+        emit startLocalBridgeRequested(m_bridgeHostEdit->text().trimmed(),
+                                        static_cast<uint16_t>(m_bridgePortSpinBox->value()));
     } else {
         emit stopServerRequested();
     }
@@ -146,6 +164,8 @@ void ConnectionPanel::setServerStatus(bool running, const QString& host, uint16_
         );
         m_ipComboBox->setEnabled(false);
         m_portSpinBox->setEnabled(false);
+        m_bridgeHostEdit->setEnabled(false);
+        m_bridgePortSpinBox->setEnabled(false);
     } else {
         setLedState(m_serverStatusLed, "#d32f2f"); // Red
         m_serverStatusLabel->setText(tr("Server Stopped"));
@@ -156,6 +176,8 @@ void ConnectionPanel::setServerStatus(bool running, const QString& host, uint16_
         );
         m_ipComboBox->setEnabled(true);
         m_portSpinBox->setEnabled(true);
+        m_bridgeHostEdit->setEnabled(true);
+        m_bridgePortSpinBox->setEnabled(true);
         setClientStatus(false);
     }
 }

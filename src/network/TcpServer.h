@@ -28,6 +28,7 @@ public:
 public slots:
     // Server Control Functions
     bool startServer(const QString& addressStr, uint16_t port);
+    bool startLocalBridge(const QString& host, uint16_t port);
     void stopServer();
 
     // Packet Transmission
@@ -73,6 +74,8 @@ private:
     QDateTime m_lastActivityTime;
     uint16_t m_port{8080};
     QString m_listenAddress{"0.0.0.0"};
+    uint16_t m_localBridgePort{5001};
+    QString m_localBridgeHost{"127.0.0.1"};
 
     void setupTimers();
     void cleanupClientSocket();
