@@ -1,6 +1,7 @@
 #include "ConnectionPanel.h"
 #include <QHBoxLayout>
 #include <QVBoxLayout>
+#include <QGridLayout>
 #include <QGroupBox>
 #include <QNetworkInterface>
 #include <QStyle>
@@ -21,7 +22,8 @@ void ConnectionPanel::setupUi() {
     mainLayout->setContentsMargins(5, 5, 5, 5);
 
     QGroupBox* configGroup = new QGroupBox(tr("TCP Server Connection Panel"), this);
-    QHBoxLayout* groupLayout = new QHBoxLayout(configGroup);
+    QVBoxLayout* groupLayout = new QVBoxLayout(configGroup);
+    configGroup->setMinimumWidth(760);
 
     // IP Selection
     QLabel* ipLabel = new QLabel(tr("Interface IP:"), this);
@@ -72,35 +74,46 @@ void ConnectionPanel::setupUi() {
     setLedState(m_activityLed, "#757575"); // Off
     m_activityLabel = new QLabel(tr("Exchange Idle"), this);
 
-    // Add items to layout
-    groupLayout->addWidget(ipLabel);
-    groupLayout->addWidget(m_ipComboBox);
-    groupLayout->addSpacing(10);
-    groupLayout->addWidget(portLabel);
-    groupLayout->addWidget(m_portSpinBox);
-    groupLayout->addSpacing(10);
-    groupLayout->addWidget(bridgeHostLabel);
-    groupLayout->addWidget(m_bridgeHostEdit);
-    groupLayout->addSpacing(10);
-    groupLayout->addWidget(bridgePortLabel);
-    groupLayout->addWidget(m_bridgePortSpinBox);
-    groupLayout->addSpacing(15);
-    groupLayout->addWidget(m_toggleServerBtn);
-    groupLayout->addSpacing(25);
+    // Main controls row
+    QHBoxLayout* controlsRow = new QHBoxLayout();
+    controlsRow->addWidget(ipLabel);
+    controlsRow->addWidget(m_ipComboBox);
+    controlsRow->addSpacing(10);
+    controlsRow->addWidget(portLabel);
+    controlsRow->addWidget(m_portSpinBox);
+    controlsRow->addSpacing(10);
+    controlsRow->addWidget(m_toggleServerBtn);
+    controlsRow->addStretch();
+
+    // Local bridge row
+    QHBoxLayout* bridgeRow = new QHBoxLayout();
+    bridgeRow->addWidget(bridgeHostLabel);
+    m_bridgeHostEdit->setFixedWidth(140);
+    bridgeRow->addWidget(m_bridgeHostEdit);
+    bridgeRow->addSpacing(10);
+    bridgeRow->addWidget(bridgePortLabel);
+    m_bridgePortSpinBox->setFixedWidth(90);
+    bridgeRow->addWidget(m_bridgePortSpinBox);
+    bridgeRow->addStretch();
+
+    groupLayout->addLayout(controlsRow);
+    groupLayout->addSpacing(6);
+    groupLayout->addLayout(bridgeRow);
+    groupLayout->addSpacing(12);
 
     // Indicator Group 1
     QHBoxLayout* ind1 = new QHBoxLayout();
     ind1->addWidget(m_serverStatusLed);
     ind1->addWidget(m_serverStatusLabel);
     groupLayout->addLayout(ind1);
-    groupLayout->addSpacing(15);
+    groupLayout->addSpacing(8);
 
     // Indicator Group 2
     QHBoxLayout* ind2 = new QHBoxLayout();
     ind2->addWidget(m_clientStatusLed);
     ind2->addWidget(m_clientStatusLabel);
     groupLayout->addLayout(ind2);
-    groupLayout->addSpacing(15);
+    groupLayout->addSpacing(8);
 
     // Indicator Group 3
     QHBoxLayout* ind3 = new QHBoxLayout();

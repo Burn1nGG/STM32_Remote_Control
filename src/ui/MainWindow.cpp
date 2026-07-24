@@ -190,6 +190,7 @@ void MainWindow::onStartServerRequested(const QString& ip, uint16_t port) {
 }
 
 void MainWindow::onStartLocalBridgeRequested(const QString& host, uint16_t port) {
+    statusBar()->showMessage(tr("Starting local bridge on %1:%2").arg(host).arg(port));
     QMetaObject::invokeMethod(m_tcpServer, "startLocalBridge", Qt::QueuedConnection,
                               Q_ARG(QString, host), Q_ARG(uint16_t, port));
 }
