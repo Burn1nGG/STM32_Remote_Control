@@ -49,3 +49,27 @@ void SettingsManager::setSplitterState(const QByteArray& state) {
 QByteArray SettingsManager::splitterState() const {
     return m_settings.value("UI/SplitterState").toByteArray();
 }
+
+void SettingsManager::setNgrokEnabled(bool enabled) {
+    m_settings.setValue("Network/NgrokEnabled", enabled);
+}
+
+bool SettingsManager::ngrokEnabled() const {
+    return m_settings.value("Network/NgrokEnabled", false).toBool();
+}
+
+void SettingsManager::setNgrokAuthToken(const QString& token) {
+    m_settings.setValue("Network/NgrokAuthToken", token);
+}
+
+QString SettingsManager::ngrokAuthToken() const {
+    return m_settings.value("Network/NgrokAuthToken").toString();
+}
+
+void SettingsManager::setNgrokRegion(const QString& region) {
+    m_settings.setValue("Network/NgrokRegion", region.isEmpty() ? "us" : region);
+}
+
+QString SettingsManager::ngrokRegion() const {
+    return m_settings.value("Network/NgrokRegion", "us").toString();
+}

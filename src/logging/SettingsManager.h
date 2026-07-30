@@ -24,6 +24,15 @@ public:
     void setSplitterState(const QByteArray& state);
     QByteArray splitterState() const;
 
+    void setNgrokEnabled(bool enabled);
+    bool ngrokEnabled() const;
+
+    void setNgrokAuthToken(const QString& token);
+    QString ngrokAuthToken() const;
+
+    void setNgrokRegion(const QString& region);
+    QString ngrokRegion() const;
+
 private:
     SettingsManager();
     QSettings m_settings;

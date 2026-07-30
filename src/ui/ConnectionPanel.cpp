@@ -5,6 +5,7 @@
 #include <QGroupBox>
 #include <QNetworkInterface>
 #include <QStyle>
+#include <QCheckBox>
 
 ConnectionPanel::ConnectionPanel(QWidget* parent)
     : QWidget(parent)
@@ -46,6 +47,15 @@ void ConnectionPanel::setupUi() {
     m_bridgePortSpinBox = new QSpinBox(this);
     m_bridgePortSpinBox->setRange(1, 65535);
     m_bridgePortSpinBox->setValue(5001);
+
+    m_enableNgrokCheckBox = new QCheckBox(tr("Enable ngrok TCP tunnel"), this);
+    QLabel* ngrokTokenLabel = new QLabel(tr("ngrok token:"), this);
+    m_ngrokAuthTokenEdit = new QLineEdit(this);
+    m_ngrokAuthTokenEdit->setEchoMode(QLineEdit::Password);
+    m_ngrokAuthTokenEdit->setPlaceholderText(tr("Paste your ngrok auth token"));
+    QLabel* ngrokRegionLabel = new QLabel(tr("Region:"), this);
+    m_ngrokRegionComboBox = new QComboBox(this);
+    m_ngrokRegionComboBox->addItems({"us", "eu", "ap", "au", "sa", "jp", "in"});
 
     // Start/Stop Button
     m_toggleServerBtn = new QPushButton(tr("Start Server"), this);
@@ -96,9 +106,23 @@ void ConnectionPanel::setupUi() {
     bridgeRow->addWidget(m_bridgePortSpinBox);
     bridgeRow->addStretch();
 
+    QHBoxLayout* ngrokRow = new QHBoxLayout();
+    ngrokRow->addWidget(m_enableNgrokCheckBox);
+    ngrokRow->addSpacing(10);
+    ngrokRow->addWidget(ngrokTokenLabel);
+    m_ngrokAuthTokenEdit->setFixedWidth(260);
+    ngrokRow->addWidget(m_ngrokAuthTokenEdit);
+    ngrokRow->addSpacing(10);
+    ngrokRow->addWidget(ngrokRegionLabel);
+    m_ngrokRegionComboBox->setFixedWidth(90);
+    ngrokRow->addWidget(m_ngrokRegionComboBox);
+    ngrokRow->addStretch();
+
     groupLayout->addLayout(controlsRow);
     groupLayout->addSpacing(6);
     groupLayout->addLayout(bridgeRow);
+    groupLayout->addSpacing(6);
+    groupLayout->addLayout(ngrokRow);
     groupLayout->addSpacing(12);
 
     // Indicator Group 1
@@ -155,6 +179,33 @@ uint16_t ConnectionPanel::selectedPort() const {
     return static_cast<uint16_t>(m_portSpinBox->value());
 }
 
+bool ConnectionPanel::ngrokEnabled() const {
+    return m_enableNgrokCheckBox && m_enableNgrokCheckBox->isChecked();
+}
+
+QString ConnectionPanel::ngrokAuthToken() const {
+    return m_ngrokAuthTokenEdit ? m_ngrokAuthTokenEdit->text().trimmed() : QString();
+}
+
+QString ConnectionPanel::ngrokRegion() const {
+    return m_ngrokRegionComboBox ? m_ngrokRegionComboBox->currentText() : QString("us");
+}
+
+void ConnectionPanel::setNgrokConfig(bool enabled, const QString& authToken, const QString& region) {
+    if (m_enableNgrokCheckBox) {
+        m_enableNgrokCheckBox->setChecked(enabled);
+    }
+    if (m_ngrokAuthTokenEdit) {
+        m_ngrokAuthTokenEdit->setText(authToken);
+    }
+    if (m_ngrokRegionComboBox) {
+        const int index = m_ngrokRegionComboBox->findText(region);
+        if (index >= 0) {
+            m_ngrokRegionComboBox->setCurrentIndex(index);
+        }
+    }
+}
+
 void ConnectionPanel::onToggleServerClicked() {
     if (!m_isServerRunning) {
         emit startServerRequested(selectedAddress(), selectedPort());
@@ -179,6 +230,9 @@ void ConnectionPanel::setServerStatus(bool running, const QString& host, uint16_
         m_portSpinBox->setEnabled(false);
         m_bridgeHostEdit->setEnabled(false);
         m_bridgePortSpinBox->setEnabled(false);
+        m_enableNgrokCheckBox->setEnabled(false);
+        m_ngrokAuthTokenEdit->setEnabled(false);
+        m_ngrokRegionComboBox->setEnabled(false);
     } else {
         setLedState(m_serverStatusLed, "#d32f2f"); // Red
         m_serverStatusLabel->setText(tr("Server Stopped"));
@@ -191,6 +245,9 @@ void ConnectionPanel::setServerStatus(bool running, const QString& host, uint16_
         m_portSpinBox->setEnabled(true);
         m_bridgeHostEdit->setEnabled(true);
         m_bridgePortSpinBox->setEnabled(true);
+        m_enableNgrokCheckBox->setEnabled(true);
+        m_ngrokAuthTokenEdit->setEnabled(true);
+        m_ngrokRegionComboBox->setEnabled(true);
         setClientStatus(false);
     }
 }

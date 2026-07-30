@@ -7,6 +7,7 @@
 #include <QPushButton>
 #include <QLabel>
 #include <QComboBox>
+#include <QCheckBox>
 #include <QTimer>
 
 class ConnectionPanel : public QWidget {
@@ -17,8 +18,12 @@ public:
 
     QString selectedAddress() const;
     uint16_t selectedPort() const;
+    bool ngrokEnabled() const;
+    QString ngrokAuthToken() const;
+    QString ngrokRegion() const;
 
     void setServerStatus(bool running, const QString& host, uint16_t port);
+    void setNgrokConfig(bool enabled, const QString& authToken, const QString& region);
     void setClientStatus(bool connected, const QString& clientIp = QString(), uint16_t clientPort = 0);
     void triggerActivityLed();
 
@@ -36,6 +41,9 @@ private:
     QSpinBox* m_portSpinBox{nullptr};
     QLineEdit* m_bridgeHostEdit{nullptr};
     QSpinBox* m_bridgePortSpinBox{nullptr};
+    QCheckBox* m_enableNgrokCheckBox{nullptr};
+    QLineEdit* m_ngrokAuthTokenEdit{nullptr};
+    QComboBox* m_ngrokRegionComboBox{nullptr};
     QPushButton* m_toggleServerBtn{nullptr};
 
     QLabel* m_serverStatusLed{nullptr};

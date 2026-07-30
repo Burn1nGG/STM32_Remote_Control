@@ -66,6 +66,19 @@ private slots:
         QVERIFY(bridgeClient.waitForConnected(1000));
     }
 
+    void testNgrokEndpointParsing() {
+        QString host;
+        uint16_t port = 0;
+
+        QVERIFY(TcpServer::parseNgrokEndpoint("tcp://0.tcp.ngrok.io:12345", &host, &port));
+        QCOMPARE(host, QString("0.tcp.ngrok.io"));
+        QCOMPARE(port, static_cast<uint16_t>(12345));
+
+        QVERIFY(TcpServer::parseNgrokEndpoint("url=tcp://1.tcp.ngrok.io:54321", &host, &port));
+        QCOMPARE(host, QString("1.tcp.ngrok.io"));
+        QCOMPARE(port, static_cast<uint16_t>(54321));
+    }
+
     void testLocalPort5001IsForwardedToDt06Client() {
         TcpServer server;
         QVERIFY(server.startServer("127.0.0.1", 9091));
